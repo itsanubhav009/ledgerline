@@ -26,4 +26,5 @@ COPY --from=layers /work/extracted/snapshot-dependencies/ ./
 COPY --from=layers /work/extracted/application/ ./
 USER app
 EXPOSE 8080
-ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75", "-jar", "/app/ledgerline.jar"]
+# --launcher unpacked the jar; JarLauncher starts it from the layered directory.
+ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75", "org.springframework.boot.loader.launch.JarLauncher"]
