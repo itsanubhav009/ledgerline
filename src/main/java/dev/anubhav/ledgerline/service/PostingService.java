@@ -56,6 +56,7 @@ public class PostingService {
     private final Counter posted;
     private final Counter replayed;
     private final MeterRegistry meters;
+    private final ClosedPeriods closedPeriods;
 
     public PostingService(
             PlatformTransactionManager txManager,
@@ -64,7 +65,8 @@ public class PostingService {
             JournalEntryRepository entries,
             PostingRepository postings,
             Clock clock,
-            MeterRegistry meters) {
+            MeterRegistry meters,
+            ClosedPeriods closedPeriods) {
         // Explicit transaction boundaries rather than @Transactional: the retry loop must sit
         // OUTSIDE the transaction, because a transaction that lost a race cannot be continued,
         // only rolled back and started again with fresh reads.
@@ -75,6 +77,7 @@ public class PostingService {
         this.postings = postings;
         this.clock = clock;
         this.meters = meters;
+        this.closedPeriods = closedPeriods;
         this.posted = meters.counter("ledger.entries", "result", "posted");
         this.replayed = meters.counter("ledger.entries", "result", "replayed");
     }
@@ -113,6 +116,11 @@ public class PostingService {
 
     private PostingResult postInTransaction(UUID tenantId, String idempotencyKey, EntryDraft draft, UUID reverses) {
         String hash = requestHash(draft, reverses);
+        // Checked here for a clear error; the database trigger is the guarantee.
+        if (closedPeriods.isClosed(java.time.YearMonth.from(draft.effectiveDate()))) {
+            throw new LedgerException.PeriodClosed(
+                    java.time.YearMonth.from(draft.effectiveDate()).toString());
+        }
         var existing = entries.findByIdempotencyKey(idempotencyKey);
         if (existing.isPresent()) {
             if (!existing.get().requestHash().equals(hash)) {

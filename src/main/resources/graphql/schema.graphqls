@@ -1,0 +1,51 @@
+# Read-only reporting over the same services as the REST API. Writes stay in REST, where
+# idempotency keys and 201/200 semantics are natural; GraphQL earns its place for reads whose
+# shape varies by client (a statement with or without its lines, several accounts in one trip).
+type Query {
+  account(id: ID!): Account
+  statement(accountId: ID!, from: String!, to: String!): Statement!
+  trialBalance(asOf: String!): TrialBalance!
+}
+
+type Account {
+  id: ID!
+  code: String!
+  name: String!
+  type: String!
+  currency: String!
+  balance: String!
+  naturalBalance: String!
+}
+
+type Statement {
+  account: Account!
+  from: String!
+  to: String!
+  opening: String!
+  closing: String!
+  lines: [StatementLine!]!
+}
+
+type StatementLine {
+  entryId: ID!
+  effectiveDate: String!
+  description: String!
+  amount: String!
+  running: String!
+}
+
+type TrialBalance {
+  asOf: String!
+  rows: [TrialBalanceRow!]!
+  totalDebits: String!
+  totalCredits: String!
+}
+
+type TrialBalanceRow {
+  code: String!
+  name: String!
+  type: String!
+  currency: String!
+  debit: String!
+  credit: String!
+}
