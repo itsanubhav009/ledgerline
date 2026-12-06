@@ -66,6 +66,25 @@ spotless {
 	}
 }
 
+// One predictable jar name for the Dockerfile; no separate "-plain" jar.
+tasks.bootJar { archiveFileName = "ledgerline.jar" }
+tasks.jar { enabled = false }
+
+tasks.test {
+	// The image smoke test needs Docker and a built jar; it has its own task.
+	useJUnitPlatform { excludeTags("smoke") }
+}
+
+val smokeTest by tasks.registering(Test::class) {
+	description = "Builds the Docker image from the jar and checks it starts, stays small, and serves requests."
+	group = "verification"
+	testClassesDirs = sourceSets["test"].output.classesDirs
+	classpath = sourceSets["test"].runtimeClasspath
+	useJUnitPlatform { includeTags("smoke") }
+	dependsOn(tasks.bootJar)
+	testLogging { events("passed", "skipped", "failed"); showStandardStreams = true }
+}
+
 tasks.jacocoTestReport {
 	dependsOn(tasks.test)
 	reports { xml.required = true; html.required = true }

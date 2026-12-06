@@ -17,6 +17,8 @@ jobs:
       # No LEDGERLINE_TEST_JDBC_URL here: every integration test runs against Postgres 16 in a
       # Testcontainers-managed container, using the runner's Docker.
       - run: ./gradlew spotlessCheck test jacocoTestReport
+      # Builds the real image and runs it against Postgres in containers.
+      - run: ./gradlew smokeTest
       - if: always()
         uses: actions/upload-artifact@v4
         with:
