@@ -76,17 +76,25 @@ class ConcurrencyIT extends IntegrationTest {
         double retriesBefore = retries();
         AtomicInteger ok = new AtomicInteger();
         AtomicInteger refused = new AtomicInteger();
+        AtomicInteger gaveUp = new AtomicInteger();
         List<Callable<Void>> spends = new ArrayList<>();
         for (int i = 0; i < 150; i++) {
             String key = "spend-" + i;
             spends.add(() -> {
-                try {
-                    postings.post(tenant, key, transfer(revenue, wallet, "1.00"));
-                    ok.incrementAndGet();
-                } catch (LedgerException.InsufficientFunds e) {
-                    refused.incrementAndGet();
+                // A client that honours "503 Retry-After": on a contention give-up it tries
+                // again with the SAME idempotency key, so a retry can never post twice.
+                for (; ; ) {
+                    try {
+                        postings.post(tenant, key, transfer(revenue, wallet, "1.00"));
+                        ok.incrementAndGet();
+                        return null;
+                    } catch (LedgerException.InsufficientFunds e) {
+                        refused.incrementAndGet();
+                        return null;
+                    } catch (PostingService.ContentionException e) {
+                        gaveUp.incrementAndGet();
+                    }
                 }
-                return null;
             });
         }
         race(100, spends);
@@ -95,8 +103,8 @@ class ConcurrencyIT extends IntegrationTest {
         long revenueBalance = accounts.get(tenant, revenue).balanceMinor();
         double retried = retries() - retriesBefore;
         System.out.printf(
-                "150 concurrent spends of 1.00 from 100.00: %d posted, %d refused, %.0f retries%n",
-                ok.get(), refused.get(), retried);
+                "150 concurrent spends of 1.00 from 100.00: %d posted, %d refused, %.0f retries, %d contention give-ups retried by the client%n",
+                ok.get(), refused.get(), retried, gaveUp.get());
         assertThat(ok.get()).isEqualTo(100);
         assertThat(refused.get()).isEqualTo(50);
         assertThat(walletBalance).isZero(); // never negative, nothing lost

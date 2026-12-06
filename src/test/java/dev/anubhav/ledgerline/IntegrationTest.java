@@ -1,9 +1,9 @@
 package dev.anubhav.ledgerline;
 
 import javax.sql.DataSource;
-import org.springframework.boot.jdbc.DataSourceBuilder;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.postgresql.PostgreSQLContainer;
@@ -63,11 +63,11 @@ public abstract class IntegrationTest {
         return new JdbcTemplate(dataSource(ADMIN_USER, ADMIN_PASSWORD));
     }
 
+    /**
+     * No pool: each operation opens a connection and closes it. A pooled data source per call
+     * would leak connections until Postgres refuses new clients.
+     */
     private static DataSource dataSource(String user, String password) {
-        return DataSourceBuilder.create()
-                .url(JDBC_URL)
-                .username(user)
-                .password(password)
-                .build();
+        return new DriverManagerDataSource(JDBC_URL, user, password);
     }
 }
