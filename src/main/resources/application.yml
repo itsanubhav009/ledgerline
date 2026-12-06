@@ -1,0 +1,47 @@
+spring:
+  application:
+    name: ledgerline
+  datasource:
+    # The application connects as ledgerline_app: no superuser, no BYPASSRLS. Row-level
+    # security therefore applies to every query it runs.
+    url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/ledgerline}
+    username: ledgerline_app
+    password: ${APP_DB_PASSWORD:ledgerline-dev-only}
+  flyway:
+    # Migrations run as the schema owner, a separate and more privileged login.
+    url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/ledgerline}
+    user: ${MIGRATION_DB_USER:ledgerline_owner}
+    password: ${MIGRATION_DB_PASSWORD:ledgerline-dev-only}
+    placeholders:
+      appPassword: ${APP_DB_PASSWORD:ledgerline-dev-only}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        # Batch account UPDATEs in primary-key order: with rows always locked in the same
+        # order, two transactions touching the same accounts cannot deadlock each other.
+        order_updates: true
+  graphql:
+    graphiql:
+      enabled: true
+
+ledgerline:
+  # HMAC key for verifying tenant JWTs. A real deployment uses an identity provider's JWKS.
+  jwt-secret: ${JWT_SECRET:dev-only-secret-change-me-dev-only-secret-change-me}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus,metrics
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+logging:
+  structured:
+    format:
+      console: ecs
