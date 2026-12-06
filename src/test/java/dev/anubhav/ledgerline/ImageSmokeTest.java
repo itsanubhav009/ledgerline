@@ -81,7 +81,7 @@ class ImageSmokeTest {
                             .build(),
                     HttpResponse.BodyHandlers.ofString());
             assertThat(metrics.body()).contains("jvm_memory_used_bytes");
-            assertThat(app.getLogs()).contains("\"ecs.version\""); // structured JSON logs
+            assertThat(app.getLogs()).contains("\"ecs\":{\"version\""); // structured ECS JSON logs
         }
     }
 
